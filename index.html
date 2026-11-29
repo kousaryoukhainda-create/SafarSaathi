@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Safar Saathi</title>
+<style>
+:root{--g:#0b7a43;--bg:#f2f5f3;--t:#1b2a22}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,"Noto Naskh Arabic",sans-serif;background:var(--bg);color:var(--t);padding-bottom:74px}
+header{background:var(--g);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5}
+h1{margin:0;font-size:20px}h1 small{font-weight:400;opacity:.85;font-size:13px;margin-left:6px}
+h3{margin:0 0 8px}
+main{padding:10px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd;z-index:5}
+nav button{flex:1;border:0;background:none;padding:7px 2px;font-size:12px;color:#666;border-top:3px solid transparent}
+nav button.on{color:var(--g);font-weight:700;border-top-color:var(--g)}
+nav b{display:block;font-size:19px;font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{border:1px solid #b9cfc3;background:#fff;border-radius:16px;padding:6px 11px;font-size:13px;color:var(--t)}
+.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+.card{background:#fff;border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0002}
+.card.offer{border-left:5px solid var(--g)}.card.need{border-left:5px solid #e08a00}.card.other{border-left:5px solid #889}
+.route{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:16px}
+.route i{font-style:normal;color:var(--g);font-size:18px}
+.when{margin:6px 0;font-size:14px;color:#456}
+.raw{white-space:pre-wrap;font-size:14px;max-height:120px;overflow:hidden}
+.b{display:inline-block;border-radius:10px;padding:3px 9px;font-size:12px;margin:2px 3px 2px 0;background:#e6f4ec;color:#0b5a32}
+.b.warn{background:#fdecea;color:#b02a1c}.b.mid{background:#fff3d6;color:#8a5a00}
+.row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.btn{flex:1;min-width:70px;border:0;border-radius:9px;padding:10px 6px;font-size:14px;background:#e9efec;color:var(--t)}
+.btn.p{background:var(--g);color:#fff}.btn.w{background:#25d366;color:#fff}.btn.d{background:#fdecea;color:#b02a1c}
+input,select,textarea{width:100%;padding:10px;font-size:16px;border:1px solid #cdd;border-radius:8px;margin:3px 0 8px;background:#fff;font-family:inherit}
+label{font-size:13px;color:#456;display:block}
+label.ck{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--t);margin:4px 0}
+label.ck input{width:20px;height:20px;margin:0}
+pre{background:#f6faf8;border:1px dashed #9bc;border-radius:8px;padding:10px;white-space:pre-wrap;font-size:13px;font-family:inherit;margin:4px 0 8px}
+ul{padding-left:20px;line-height:1.7}
+.empty{text-align:center;color:#678;padding:30px 10px}
+#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9;max-width:90%;text-align:center}
+#toast.on{opacity:.95}
+.muted{color:#678;font-size:13px}
+</style>
+</head>
+<body>
+<header><h1>🚗 سفر ساتھی<small>Safar Saathi</small></h1></header>
+<main id="main"></main>
+<nav id="tabs">
+<button data-tab="rides"><b>🚗</b>سواریاں</button>
+<button data-tab="post"><b>➕</b>پوسٹ</button>
+<button data-tab="imp"><b>📥</b>امپورٹ</button>
+<button data-tab="rules"><b>📋</b>قواعد</button>
+</nav>
+<div id="toast"></div>
+<datalist id="places">
+<option value="PAC Kamra"><option value="Kamra Cantt"><option value="Attock"><option value="Hazro">
+<option value="Islamabad"><option value="Rawalpindi"><option value="PAF Hospital Islamabad Unit 1,2">
+<option value="26 No Sadder"><option value="MH / CMH"><option value="Air University"><option value="Bahria University">
+</datalist>
+<script>
+var LS='ss_rides_v1',LD='ss_draft_v1';
+var A=window.Android||null;
+function $(s){return document.querySelector(s)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function pad(n){return String(n).padStart(2,'0')}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function today(){return iso(new Date())}
+function addDays(n,from){var d=from?new Date(from+'T12:00:00'):new Date();d.setDate(d.getDate()+n);return iso(d)}
+var DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function fmtDate(i){if(!i)return '';var p=i.split('-');var dt=new Date(+p[0],+p[1]-1,+p[2]);return p[2]+'-'+p[1]+'-'+p[0]+' ('+DAYS[dt.getDay()]+')'}
+function jget(k,def){try{var v=JSON.parse(localStorage.getItem(k));return v==null?def:v}catch(e){return def}}
+function jset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+
+var rides=jget(LS,[]).filter(function(r){return !r.date||r.date>=addDays(-7)});
+var draft=jget(LD,{date:today()});
+var tab='rides';
+var f={q:'',dir:'',day:'all',seats:false,old:false,mine:false};
+var armClear=false;
+function saveRides(){jset(LS,rides)}
+function saveDraft(){jset(LD,draft)}
+
+function toast(t){var e=$('#toast');e.textContent=t;e.className='on';clearTimeout(toast.h);toast.h=setTimeout(function(){e.className=''},2600)}
+
+/* ---------- native bridge ---------- */
+function waNum(p){p=String(p).replace(/\D/g,'');return p.indexOf('0')===0?'92'+p.slice(1):p}
+function normPh(p){p=String(p).replace(/\D/g,'');if(p.indexOf('92')===0)p='0'+p.slice(2);return p}
+function doShare(t){if(A)A.share(t);else if(navigator.share)navigator.share({text:t});else doCopy(t)}
+function doWA(p,t){if(A)A.whatsapp(p,t);else window.open('https://wa.me/'+waNum(p)+'?text='+encodeURIComponent(t))}
+function doCall(p){if(A)A.call(p);else location.href='tel:'+p}
+function doCopy(t){if(A)A.copy(t);else if(navigator.clipboard)navigator.clipboard.writeText(t);toast('کاپی ہو گیا · Copied')}
+
+/* ---------- parser ---------- */
+var KAMRA=/kamra|attock|hazro|\bpac\b|کامرہ|اٹک/i;
+var PH=/(?:\+?92|0)3\d{2}[-\s]?\d{7}/g;
+var WD={sun:0,mon:1,tue:2,wed:3,thu:4,fri:5,sat:6};
+function nz(s){return (s||'').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g,'')}
+function clean(t){return t.replace(/[*_~\u200e\u200f]/g,'')}
+function dirOf(r){var a=KAMRA.test(r.from||''),b=KAMRA.test(r.to||'');return a&&!b?'out':(b&&!a?'in':'')}
+function timeMin(r){var m=(r.time||'').match(/(\d{1,2})[:.]?(\d{2})/);if(!m)return 9999;var h=+m[1];if(/pm/i.test(r.time)&&h<12)h+=12;return h*60+(+m[2])}
+
+function parseMsg(raw,stamp){
+  var t=clean(raw).trim();
+  var phones=[];(t.match(PH)||[]).forEach(function(p){p=normPh(p);if(phones.indexOf(p)<0)phones.push(p)});
+  var tn=t.replace(PH,' ');
+  var r={uid:Math.random().toString(36).slice(2,9),from:'',to:'',date:'',time:'',seats:null,vehicle:'',fare:'',phones:phones,
+    parcel:/parcel|parcal|parsal|پارسل/i.test(t),female:/female|lady|ladies|لیڈی|خاتون|خواتین/i.test(t),type:'other',raw:t,mine:false,added:Date.now()};
+  var pend='';
+  tn.split('\n').forEach(function(l0){
+    var l=l0.trim(),m;
+    if(!l)return;
+    if(pend){if(!r[pend])r[pend]=l;pend='';return}
+    if(m=l.match(/^(from|to)\b[\s:\-]*$/i)){pend=m[1].toLowerCase();return}
+    if(!r.from&&(m=l.match(/^from\b[\s:\-]*([^\s:\-].*)$/i)))r.from=m[1].trim();
+    else if(!r.to&&(m=l.match(/^to\b[\s:\-]*([^\s:\-].*)$/i)))r.to=m[1].trim();
+    else if(!r.time&&(m=l.match(/^tim(?:e|ing)\b[\s:\-]*([^\s:\-].*)$/i)))r.time=m[1].trim();
+    else if(!r.vehicle&&(m=l.match(/^vehicle\s*[:\-]+[\s:\-.]*([^\s:\-.].*)$/i)))r.vehicle=m[1].trim();
+  });
+  var flat=tn.replace(/\s+/g,' '),m;
+  if(!r.from&&!r.to&&(m=flat.match(/\bfrom\s+(.+?)\s+to\s+(.+?)(?=\s+(?:at|on|date|time|seats?)\b|\s+\d{2}|\.|$)/i))){r.from=m[1].trim();r.to=m[2].trim()}
+  if(!r.vehicle&&(m=flat.match(/(cultus|alto|wagon\s*r|santro|corolla|honda\s*city|civic|mehran|vitz|every|hiace|coaster|bolan|cuore|mira|liana)/i)))r.vehicle=m[1];
+  if(!r.time&&(m=flat.match(/(\d{3,4}\s*(?:-|to)\s*\d{3,4}\s*(?:am|pm|hrs)?|\d{1,2}[:.]\d{2}\s*(?:am|pm)?)/i)))r.time=m[1];
+  m=t.match(/(?:available\s*)?seats?\s*(?:available)?\s*[:\-]*\s*(\d{1,2})(?!\d)/i)||tn.match(/(\d{1,2})(?!\d)\s*(?:seats?|سیٹ)/i);
+  if(m)r.seats=+m[1];
+  m=tn.match(/(?:\b(?:fare|kiraya|rent|rs\.?|pkr|rupees)|کرایہ)\s*[:\-=]*\s*(\d[\d,]*)/i)||tn.match(/(\d[\d,]{2,})\s*(?:\/-|rs\b|rupees|روپے|per\s*seat)/i);
+  if(m)r.fare=m[1].replace(/,/g,'');
+  var dm=tn.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/);
+  if(dm&&+dm[2]<=12&&+dm[1]<=31){var y=+dm[3];if(y<100)y+=2000;r.date=y+'-'+pad(+dm[2])+'-'+pad(+dm[1])}
+  else{
+    r.date=stamp||today();
+    var wm=tn.match(/\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*day\b/i);
+    if(wm){var sd=new Date(r.date+'T12:00:00').getDay();r.date=addDays((WD[wm[1].toLowerCase()]-sd+7)%7,r.date)}
+  }
+  var need=/چاہی|چاہئ|چاہے|درکار|\bneed\b|required|looking for|wanted/i.test(t);
+  r.type=(!r.from&&need)?'need':((r.from||r.to||r.seats!=null)?'offer':'other');
+  if(!(r.from||r.to||phones.length||r.type==='need'))return null;
+  if(t.length>900&&!r.from)return null;
+  r.id=(r.from||r.to)?[phones[0]||'',nz(r.from),nz(r.to),r.date].join('|'):[phones[0]||'',nz(t).slice(0,60),r.date].join('|');
+  return r;
+}
+
+var HEAD=/^\[?(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4}),?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s?[APap]\.?[Mm]\.?)?\]?\s*(?:-\s*)?([^:]{1,60}?):\s?([\s\S]*)$/;
+var DSTART=/^\[?\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4},?\s+\d{1,2}:\d{2}/;
+function splitChat(text){
+  var out=[],cur=null;
+  text.replace(/\r/g,'').split('\n').forEach(function(line){
+    if(DSTART.test(line)){
+      if(cur)out.push(cur);
+      var m=line.match(HEAD);
+      if(m){var d=+m[1],mo=+m[2],y=+m[3];if(y<100)y+=2000;if(mo>12){var x=d;d=mo;mo=x}
+        cur={stamp:y+'-'+pad(mo)+'-'+pad(d),body:m[5]}}else cur=null;
+    }else if(cur)cur.body+='\n'+line;
+  });
+  if(cur)out.push(cur);
+  return out;
+}
+function importText(text){
+  var msgs=[];
+  if(text.split('\n').some(function(l){return HEAD.test(l)}))msgs=splitChat(text);
+  else msgs=[{stamp:today(),body:text}];
+  var add=0,upd=0,skip=0;
+  msgs.forEach(function(x){
+    var r=parseMsg(x.body,x.stamp);
+    if(!r){skip++;return}
+    var i=rides.findIndex(function(o){return o.id===r.id});
+    if(i>=0){r.mine=rides[i].mine;rides[i]=r;upd++}else{rides.push(r);add++}
+  });
+  saveRides();
+  toast(add+' نئی · '+upd+' دہرائی ہوئی ملائی · '+skip+' چھوڑی');
+  return add+upd;
+}
+window.onIncoming=function(){
+  if(!A)return;var t=A.readIncoming();
+  if(t){importText(t);tab='rides';render()}
+};
+
+/* ---------- views ---------- */
+function visible(){
+  var q=f.q.trim().toLowerCase(),td=today(),tm=addDays(1);
+  return rides.filter(function(r){
+    if(f.mine&&!r.mine)return false;
+    if(!f.old&&r.date&&r.date<td)return false;
+    if(f.day==='today'&&r.date!==td)return false;
+    if(f.day==='tom'&&r.date!==tm)return false;
+    if(f.dir&&dirOf(r)!==f.dir)return false;
+    if(f.seats&&r.type==='offer'&&r.seats===0)return false;
+    if(q&&(r.raw+' '+r.from+' '+r.to).toLowerCase().indexOf(q)<0)return false;
+    return true;
+  }).sort(function(a,b){return (a.date||'').localeCompare(b.date||'')||timeMin(a)-timeMin(b)});
+}
+function chip(act,v,label,on){return '<button class="chip'+(on?' on':'')+'" data-act="'+act+'" data-v="'+v+'">'+label+'</button>'}
+function vRides(){
+  return '<input id="q" dir="auto" placeholder="🔍 تلاش · Search (Kamra, F-10, Alto...)" value="'+esc(f.q)+'">'+
+  '<div class="chips">'+
+  chip('dir','out','Kamra ➜ Islamabad',f.dir==='out')+chip('dir','in','Islamabad ➜ Kamra',f.dir==='in')+
+  chip('day','today','آج · Today',f.day==='today')+chip('day','tom','کل · Tomorrow',f.day==='tom')+
+  chip('seats','','سیٹ خالی · Seats',f.seats)+chip('mine','','میری پوسٹس · Mine',f.mine)+chip('old','','پرانی · Old',f.old)+
+  '</div><div id="list"></div>';
+}
+function card(r){
+  var route=(r.from||r.to)?'<div class="route"><b>'+esc(r.from||'?')+'</b><i>➜</i><b>'+esc(r.to||'?')+'</b></div>':'<div class="raw" dir="auto">'+esc(r.raw.slice(0,300))+'</div>';
+  var when=(r.date?'📅 '+fmtDate(r.date):'')+(r.time?'  🕒 '+esc(r.time):'');
+  var b='';
+  if(r.type==='need')b+='<span class="b mid">🙋 سواری چاہیے · Wanted</span>';
+  if(r.seats!=null)b+='<span class="b'+(r.seats===0?' warn':'')+'">💺 '+r.seats+' seats</span>';
+  if(r.vehicle)b+='<span class="b">🚘 '+esc(r.vehicle)+'</span>';
+  if(r.fare)b+='<span class="b">💰 Rs '+esc(r.fare)+'</span>';
+  else if(r.type==='offer')b+='<span class="b warn">کرایہ نہیں لکھا · No fare</span>';
+  if(r.parcel)b+='<span class="b">📦 Parcel</span>';
+  if(r.female)b+='<span class="b mid">👩 Female</span>';
+  if(r.mine)b+='<span class="b mid">میری · Mine</span>';
+  var p=r.phones[0];
+  var btns=(p?'<button class="btn p" data-act="call" data-p="'+p+'">📞 Call</button><button class="btn w" data-act="wa" data-id="'+r.uid+'">WhatsApp</button>':'')+
+    '<button class="btn" data-act="share" data-id="'+r.uid+'">↗ Share</button><button class="btn d" data-act="del" data-id="'+r.uid+'">🗑</button>';
+  return '<div class="card '+r.type+'">'+route+'<div class="when">'+when+'</div>'+b+(p&&r.phones.length>1?'<div class="muted">'+r.phones.join(' · ')+'</div>':'')+'<div class="row">'+btns+'</div></div>';
+}
+function renderList(){
+  var v=visible();
+  $('#list').innerHTML=v.length?'<div class="muted">'+v.length+' posts</div>'+v.map(card).join(''):
+    '<div class="empty">کوئی سواری نہیں ملی۔<br>No rides found.<br><br><button class="btn p" data-tab="imp">📥 گروپ سے امپورٹ کریں</button></div>';
+}
+function fld(id,label,type,extra){return '<label>'+label+'</label><input id="p_'+id+'" type="'+(type||'text')+'" dir="auto" value="'+esc(draft[id]||'')+'" '+(extra||'')+'>'}
+function vPost(){
+  return '<div class="card"><h3>نئی پوسٹ · New post</h3>'+
+  fld('from','کہاں سے · From','text','list="places"')+fld('to','کہاں تک · To','text','list="places"')+
+  fld('date','تاریخ · Date','date')+fld('time','وقت · Time (07:30 AM)')+
+  fld('seats','خالی سیٹیں · Seats','number','inputmode="numeric" min="1"')+fld('vehicle','گاڑی · Vehicle (Cultus 2015)')+
+  fld('fare','کرایہ فی سیٹ · Fare per seat (Rs) *','number','inputmode="numeric"')+
+  fld('phone','فون نمبر · Phone *','tel','placeholder="03xx xxxxxxx"')+fld('phone2','دوسرا نمبر · Phone 2 (optional)','tel')+
+  '<label class="ck"><input id="p_parcel" type="checkbox"'+(draft.parcel?' checked':'')+'> 📦 پارسل ہو جائے گا · Parcel</label>'+
+  '<label class="ck"><input id="p_female" type="checkbox"'+(draft.female?' checked':'')+'> 👩 صرف خواتین · Female only</label>'+
+  fld('note','نوٹ · Note (no links)')+
+  '<label>واٹس ایپ میسج · Message preview</label><pre id="pv" dir="auto"></pre>'+
+  '<div class="row"><button class="btn w" data-act="submit" data-v="share">Save + Share</button><button class="btn p" data-act="submit" data-v="save">Save</button></div>'+
+  '<div class="row"><button class="btn" data-act="submit" data-v="copy">Copy</button><button class="btn" data-act="newpost">نئی خالی پوسٹ · Clear</button></div>'+
+  '<p class="muted">پرانی ویسی ہی پوسٹ خود بدل جاتی ہے، دہرانے کی ضرورت نہیں۔</p></div>';
+}
+function buildMsg(d){
+  var L=['Assalamualaikum','IN SHA ALLAH, vehicle will move as per following schedule','','From: '+(d.from||''),'To: '+(d.to||''),'Date: '+fmtDate(d.date),'Time: '+(d.time||'')];
+  if(d.vehicle)L.push('Vehicle: '+d.vehicle);
+  L.push('Available seats: '+pad(+d.seats||0));
+  L.push('Fare: Rs '+(d.fare||'')+' per seat');
+  if(d.female)L.push('Female only');
+  if(d.parcel)L.push('Parcel facility available');
+  if(d.note)L.push('Note: '+d.note);
+  L.push('','For comfortable journey please contact:');
+  if(d.phone)L.push(d.phone);if(d.phone2)L.push(d.phone2);
+  return L.join('\n');
+}
+function updPv(){var e=$('#pv');if(e)e.textContent=buildMsg(draft)}
+var LINK=/https?:|www\.|\.com|\.pk|\.net|wa\.me|t\.me|bit\.ly/i;
+function validate(d){
+  if(!d.from||!d.to)return 'کہاں سے اور کہاں تک لکھیں · Enter From and To';
+  if(!d.date)return 'تاریخ لکھیں · Enter date';
+  if(!d.time)return 'وقت لکھیں · Enter time';
+  if(!(+d.seats>=1))return 'سیٹیں لکھیں · Enter seats';
+  if(!(+d.fare>0))return 'کرایہ لکھنا ضروری ہے · Fare is required';
+  var ok=function(p){return /^03\d{9}$/.test(normPh(p||''))};
+  if(!ok(d.phone))return 'صحیح فون نمبر لکھیں · Enter a valid phone';
+  if(d.phone2&&!ok(d.phone2))return 'دوسرا نمبر صحیح نہیں · Phone 2 is not valid';
+  var all=[d.from,d.to,d.time,d.vehicle,d.note].join(' ');
+  if(LINK.test(all))return 'لنک لگانا منع ہے · Links are not allowed';
+  return '';
+}
+function submit(kind){
+  var e=validate(draft);if(e){toast(e);return}
+  var msg=buildMsg(draft);
+  var r=parseMsg(msg,draft.date);
+  r.from=draft.from.trim();r.to=draft.to.trim();r.date=draft.date;r.time=draft.time;r.seats=+draft.seats;
+  r.vehicle=draft.vehicle||'';r.fare=String(draft.fare);r.phones=[normPh(draft.phone)].concat(draft.phone2?[normPh(draft.phone2)]:[]);
+  r.parcel=!!draft.parcel;r.female=!!draft.female;r.type='offer';r.mine=true;r.raw=msg;
+  r.id=[r.phones[0],nz(r.from),nz(r.to),r.date].join('|');
+  var i=rides.findIndex(function(o){return o.id===r.id});
+  if(i>=0)rides[i]=r;else rides.push(r);
+  saveRides();
+  if(kind==='share')doShare(msg);else if(kind==='copy')doCopy(msg);else toast('محفوظ ہو گیا · Saved');
+}
+function vImport(){
+  return '<div class="card"><h3>📥 واٹس ایپ گروپ سے امپورٹ</h3><ol style="line-height:1.8;padding-left:20px">'+
+  '<li>واٹس ایپ گروپ کھولیں۔ ⋮ ← More ← Export chat ← Without media</li>'+
+  '<li>Share میں "Safar Saathi" چنیں۔ سواریاں خود آ جائیں گی۔</li></ol>'+
+  '<p class="muted">یا نیچے فائل چنیں، یا کوئی پوسٹ کاپی کر کے پیسٹ کریں۔</p>'+
+  '<label>📄 چیٹ فائل (.txt) · Chat file</label><input id="fi" type="file" accept=".txt,text/plain">'+
+  '<label>✍️ پوسٹ پیسٹ کریں · Paste post</label><textarea id="paste" rows="6" dir="auto" placeholder="Paste here..."></textarea>'+
+  '<div class="row"><button class="btn p" data-act="imp">امپورٹ · Import</button></div></div>'+
+  '<div class="card"><h3>🗑 ڈیٹا صاف · Clear data</h3><div class="row"><button class="btn d" data-act="clearall">'+(armClear?'دوبارہ دبائیں · Tap again':'سب سواریاں مٹائیں · Delete all')+'</button></div></div>';
+}
+function vRules(){
+  return '<div class="card"><h3>📋 گروپ کے قواعد</h3><ul>'+
+  '<li>ہر پوسٹ میں کرایہ لکھنا ضروری ہے۔</li><li>لنک لگانا منع ہے۔</li><li>گاڑی کی تصویر لگانا منع ہے۔</li>'+
+  '<li>ایک ہی پوسٹ بار بار نہ لگائیں۔ پرانی پوسٹ ڈیلیٹ کریں۔</li><li>گروپ میں چیٹ نہیں۔ سوال ہو تو ان باکس میں رابطہ کریں۔</li>'+
+  '<li>خاص بکنگ اور غیر متعلق میسج منع ہے۔</li></ul></div>'+
+  '<div class="card"><h3>✅ ایپ کیا کرتی ہے</h3><ul>'+
+  '<li>بغیر کرایہ کی پوسٹ نہیں بنتی۔</li><li>لنک والی پوسٹ نہیں بنتی۔</li><li>ویسی ہی پرانی پوسٹ خود بدل جاتی ہے۔</li>'+
+  '<li>پرانی تاریخ والی سواریاں چھپ جاتی ہیں۔</li><li>سارا ڈیٹا آپ کے فون میں رہتا ہے۔</li></ul></div>';
+}
+function render(){
+  $('#main').innerHTML=tab==='rides'?vRides():tab==='post'?vPost():tab==='imp'?vImport():vRules();
+  document.querySelectorAll('#tabs button').forEach(function(b){b.classList.toggle('on',b.dataset.tab===tab)});
+  if(tab==='rides')renderList();if(tab==='post')updPv();
+}
+
+/* ---------- events ---------- */
+document.body.addEventListener('click',function(e){
+  var t=e.target.closest('[data-tab]');
+  if(t){tab=t.dataset.tab;armClear=false;render();window.scrollTo(0,0);return}
+  var b=e.target.closest('[data-act]');if(!b)return;
+  var a=b.dataset.act,v=b.dataset.v,r=rides.filter(function(x){return x.uid===b.dataset.id})[0];
+  if(a==='dir')f.dir=f.dir===v?'':v;
+  else if(a==='day')f.day=f.day===v?'all':v;
+  else if(a==='seats')f.seats=!f.seats;
+  else if(a==='old')f.old=!f.old;
+  else if(a==='mine')f.mine=!f.mine;
+  else if(a==='call'){doCall(b.dataset.p);return}
+  else if(a==='wa'&&r){doWA(r.phones[0],'Assalamualaikum, aap ki post dekhi: '+(r.from||'')+(r.to?' ➜ '+r.to:'')+' '+fmtDate(r.date)+'. Kya seat available hai?');return}
+  else if(a==='share'&&r){doShare(r.raw);return}
+  else if(a==='del'&&r){rides=rides.filter(function(x){return x!==r});saveRides();renderList();toast('مٹا دی · Deleted');return}
+  else if(a==='submit'){submit(v);return}
+  else if(a==='newpost'){draft={date:today(),phone:draft.phone,phone2:draft.phone2,vehicle:draft.vehicle};saveDraft();render();return}
+  else if(a==='imp'){var tx=$('#paste').value;if(!tx.trim()){toast('پہلے پوسٹ پیسٹ کریں · Paste first');return}importText(tx);tab='rides';render();return}
+  else if(a==='clearall'){if(!armClear){armClear=true;render();return}rides=[];saveRides();armClear=false;toast('سب مٹ گیا · All deleted');render();return}
+  render();
+});
+function onField(e){
+  var id=e.target.id||'';
+  if(id==='q'){f.q=e.target.value;renderList();return}
+  if(id.indexOf('p_')===0){draft[id.slice(2)]=e.target.type==='checkbox'?e.target.checked:e.target.value;saveDraft();updPv()}
+}
+document.body.addEventListener('input',onField);
+document.body.addEventListener('change',function(e){
+  if(e.target.id==='fi'){
+    var file=e.target.files[0];if(!file)return;
+    var rd=new FileReader();
+    rd.onload=function(){importText(String(rd.result));tab='rides';render()};
+    rd.readAsText(file,'UTF-8');return;
+  }
+  onField(e);
+});
+render();
+</script>
+</body>
+</html>
